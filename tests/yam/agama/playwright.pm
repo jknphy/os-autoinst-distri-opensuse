@@ -65,15 +65,16 @@ sub run_playwright {
       . ' PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/junit.xml';
     $env .= " AGAMA_PASSWORD='" . get_var('AGAMA_PASSWORD') . "'" if get_var('AGAMA_PASSWORD');
     # Enables the planning scenarios, which register with SCC. Without it they are not defined.
-    $env .= " REGCODE='" . get_var('SCC_REGCODE') . "'" if get_var('SCC_REGCODE');
+    $env .= " SCC_REGCODE='" . get_var('SCC_REGCODE') . "'" if get_var('SCC_REGCODE');
+    $env .= " SCC_REGCODE_$_='" . get_var("SCC_REGCODE_$_") . "'" for grep { get_var("SCC_REGCODE_$_") } qw(HA SLES4SAP);
     $env .= ' TIMEOUT_FACTOR=' . get_var('PLAYWRIGHT_TIMEOUT_FACTOR') if get_var('PLAYWRIGHT_TIMEOUT_FACTOR');
 
     # timeout kills a hanging run before the module timeout, so the results can still be uploaded
-    my $cmd = "cd $dir && $env timeout 840 node node_modules/\@playwright/test/cli.js test --workers=1 --reporter=line,junit";
+    my $cmd = "cd $dir && $env timeout 2400 node node_modules/\@playwright/test/cli.js test --workers=1 --reporter=line,junit";
     # Secrets must not end up in the job log
-    (my $shown = $cmd) =~ s/(REGCODE|AGAMA_PASSWORD)='[^']*'/$1=[masked]/g;
+    (my $shown = $cmd) =~ s/(SCC_REGCODE\w*|AGAMA_PASSWORD)='[^']*'/$1=[masked]/g;
     record_info('playwright cmd', $shown);
-    return script_run($cmd, timeout => 900);
+    return script_run($cmd, timeout => 2460);
 }
 
 sub upload_playwright_results {
