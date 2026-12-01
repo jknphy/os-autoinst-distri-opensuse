@@ -69,12 +69,16 @@ sub run_playwright {
     $env .= " SCC_REGCODE_$_='" . get_var("SCC_REGCODE_$_") . "'" for grep { get_var("SCC_REGCODE_$_") } qw(HA SLES4SAP);
     $env .= ' TIMEOUT_FACTOR=' . get_var('PLAYWRIGHT_TIMEOUT_FACTOR') if get_var('PLAYWRIGHT_TIMEOUT_FACTOR');
 
-    # timeout kills a hanging run before the module timeout, so the results can still be uploaded
-    my $cmd = "cd $dir && $env timeout 2400 node node_modules/\@playwright/test/cli.js test --workers=1 --reporter=line,junit";
+    # The whole suite takes more than 40 min on the job's VM. Seconds, PLAYWRIGHT_TIMEOUT overrides it.
+    my $limit = get_var('PLAYWRIGHT_TIMEOUT', 3600);
+    # timeout stops a hanging run before the module timeout, so the results can still be uploaded. It sends SIGINT:
+    # Playwright then stops cleanly and writes the report of the tests that ran (SIGTERM left no junit.xml);
+    # -k kills it if it does not stop.
+    my $cmd = "cd $dir && $env timeout -s INT -k 60 $limit node node_modules/\@playwright/test/cli.js test --workers=1 --reporter=line,junit";
     # Secrets must not end up in the job log
     (my $shown = $cmd) =~ s/(SCC_REGCODE\w*|AGAMA_PASSWORD)='[^']*'/$1=[masked]/g;
     record_info('playwright cmd', $shown);
-    return script_run($cmd, timeout => 2460);
+    return script_run($cmd, timeout => $limit + 120);
 }
 
 sub upload_playwright_results {
