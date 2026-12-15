@@ -8,28 +8,21 @@
 
 use Mojo::Base 'consoletest';
 use testapi;
-use utils;
+use Utils::Logging 'save_and_upload_log';
 
 sub run {
-
     select_console 'root-console';
 
-    my $output = script_output('bootctl status');
-
-    die "Validation failed: Current Boot Loader Product is not 'systemd-boot'!\n"
-      unless $output =~ /Current Boot Loader:[\s\S]*?Product:\s+systemd-boot/;
+    validate_script_output('bootctl status', qr/Current Boot Loader:.*?Product:\s+systemd-boot\b/s,
+        proceed_on_failure => 1,
+        fail_message => 'The current boot loader is not systemd-boot');
 }
 
 sub post_fail_hook {
-    script_run('efibootmgr -v > /tmp/efibootmgr.log');
-    script_run('bootctl status > /tmp/bootctl_status.log');
-    upload_logs('/tmp/efibootmgr.log');
-    upload_logs('/tmp/bootctl_status.log');
-    shift->SUPER::post_fail_hook();
-}
+    my ($self) = @_;
 
-sub test_flags {
-    return {fatal => 1};
+    save_and_upload_log('efibootmgr -v', 'efibootmgr.txt');
+    $self->SUPER::post_fail_hook;
 }
 
 1;
